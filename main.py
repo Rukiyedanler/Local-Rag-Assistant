@@ -3,6 +3,7 @@ import math
 import os
 import sqlite3
 import sys
+import time
 from foundry_local_sdk import FoundryLocalManager, Configuration
 
 # 1. Benzerlik Hesaplama (Kosinüs Benzerliği)
@@ -63,22 +64,31 @@ def get_top_chunks(mgr, query: str, top_k: int = 2, threshold: float = 0.45):
     return filtered_ranked[:top_k]
 
 # 3. İstem ve Cevap Üretim (Generation) Fonksiyonu
-def answer_query(mgr, user_question: str) -> str:
-    """Kullanıcı sorusuna karşılık en yakın metinleri bulur ve yerel LLM ile cevaplandırır."""
+def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
+    """Kullanıcı sorusuna karşılık en yakın metinleri bulur ve yerel LLM ile cevaplandırır (Zaman Analizli)."""
+    start_time = time.time()
+    
     # 1. Adım: Benzer doküman parçalarını (bağlam) bul
     print("[1/3] Veri tabanında ilgili bağlam aranıyor...")
+    retrieval_start = time.time()
     top_chunks = get_top_chunks(mgr, user_question, top_k=2)
+    retrieval_time = time.time() - retrieval_start
     
     if not top_chunks:
+        total_time = time.time() - start_time
+        print(f"\n--- Performans Metrikleri (LLM Çağrılmadı) ---")
+        print(f"-> Arama & Geri Getirme: {retrieval_time * 1000:.1f} ms")
+        print(f"-> Toplam Süre: {total_time:.3f} saniye")
+        print("----------------------------------------------")
         return "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
 
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
     
     # 2. Adım: Yerel LLM modelini yükleme
-    # 3-5B sınıfındaki başarılı yerel model olan 'phi-3.5-mini' modelini seçiyoruz.
     chat_alias = "phi-3.5-mini"
     print(f"[2/3] Yerel LLM '{chat_alias}' çıkarım için hazırlanıyor...")
+    llm_load_start = time.time()
     
     chat_model = mgr.catalog.get_model(chat_alias)
     
@@ -88,9 +98,12 @@ def answer_query(mgr, user_question: str) -> str:
         chat_model.download()
         print("Model indirme tamamlandı.")
         
-    if not chat_model.is_loaded:
-        print("-> Model çıkarım motoruna yükleniyor...")
+    is_loading_required = not chat_model.is_loaded
+    if is_loading_required:
+        print("-> Model RAM'e yükleniyor...")
         chat_model.load()
+    
+    llm_load_time = time.time() - llm_load_start
         
     chat_client = chat_model.get_chat_client()
     chat_client.settings.max_tokens = 256
@@ -120,12 +133,12 @@ KULLANICI SORUSU:
 
     # 4. Adım: Çıkarım (Inference)
     print("[3/3] Yerel LLM ile cevap sentezleniyor...")
+    llm_gen_start = time.time()
     try:
         response = chat_client.complete_chat(messages)
         answer = response.choices[0].message.content
         
         # Son İşlem (Post-processing) Güvenlik Duvarı:
-        # Eğer model bilgi bulamadığını belirten anahtar kelimeleri içeriyorsa, yanıtı standartlaştırıyoruz.
         answer_lower = answer.lower()
         negative_keywords = ["bilgi bulunmamaktadır", "bilgi bulunmuyor", "üzgünüm", "bilmiyorum", "bilgiye sahip değilim", "sağlanan belgelerde bu konu hakkında"]
         if any(kw in answer_lower for kw in negative_keywords) or len(answer.strip()) < 10:
@@ -133,9 +146,27 @@ KULLANICI SORUSU:
             
     except Exception as e:
         answer = f"Çıkarım hatası: {e}"
+    
+    llm_gen_time = time.time() - llm_gen_start
+    total_time = time.time() - start_time
 
-    # Belleği boşaltma (Donanım kaynaklarını serbest bırakma)
-    chat_model.unload()
+    # Performans Raporlama
+    print(f"\n--- Performans Metrikleri ---")
+    print(f"-> Arama & Geri Getirme      : {retrieval_time * 1000:.1f} ms")
+    if is_loading_required:
+        print(f"-> LLM RAM'e Yükleme (Disk)  : {llm_load_time * 1000:.1f} ms (Yükleme Yapıldı)")
+    else:
+        print(f"-> LLM RAM'e Yükleme (Önbellek) : {llm_load_time * 1000:.1f} ms (Zaten Yüklü)")
+    print(f"-> LLM Yanıt Üretimi (Inference): {llm_gen_time * 1000:.1f} ms")
+    print(f"-> Toplam İşlem Süresi       : {total_time:.3f} saniye")
+    print("--------------------------------")
+
+    # Belleği boşaltma kararı
+    if unload_model:
+        chat_model.unload()
+        print("[*] Donanım tasarrufu için LLM bellekten kaldırıldı.")
+    else:
+        print("[*] Performans artışı için LLM bellekte tutulmaya devam ediliyor.")
     
     return answer
 

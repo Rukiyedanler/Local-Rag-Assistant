@@ -131,8 +131,8 @@ if user_question := st.chat_input("Lumina-X ile ilgili bir soru sorun..."):
             if top_chunks:
                 source_file = f"{top_chunks[0]['source']} (Parça {top_chunks[0]['chunk_id']})"
                 
-            # 2. Adım: RAG Çıkarımı
-            answer = answer_query(mgr, user_question)
+            # 2. Adım: RAG Çıkarımı (Web arayüzünde hızı korumak için modeli bellekte tutuyoruz)
+            answer = answer_query(mgr, user_question, unload_model=False)
             
             # Ekran Çıktıları
             st.write(answer)
