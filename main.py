@@ -85,8 +85,8 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
     
-    # 2. Adım: Yerel LLM modelini yükleme
-    chat_alias = "phi-3.5-mini"
+    # 2. Adım: Yerel LLM modelini yükleme (CPU hızını optimize etmek için 1.5B'lık qwen2.5-1.5b modelini seçiyoruz)
+    chat_alias = "qwen2.5-1.5b"
     print(f"[2/3] Yerel LLM '{chat_alias}' çıkarım için hazırlanıyor...")
     llm_load_start = time.time()
     
