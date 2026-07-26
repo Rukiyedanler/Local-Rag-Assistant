@@ -59,9 +59,22 @@ def get_top_chunks(mgr, query: str, top_k: int = 2, threshold: float = 0.45):
         
     ranked.sort(key=lambda x: x["score"], reverse=True)
     
+    if ranked:
+        print(f"[Debug] En yüksek benzerlik skoru: {ranked[0]['score']:.4f} (Belge: {ranked[0]['source']})")
+    
     # Benzerlik eşik değerinin altındaki parçaları eliyoruz
     filtered_ranked = [c for c in ranked if c["score"] >= threshold]
-    return filtered_ranked[:top_k]
+    
+    if not filtered_ranked:
+        return []
+        
+    # Göreceli Eşik Değeri Filtresi (Context Pruning):
+    # En yüksek skora sahip parçayı koruruz. Diğer parçaları ise, eğer en yüksek skorun
+    # en az %90'ı kadar yakınlığa sahiplerse bağlama ekleriz. Bu, gürültülü bağlamı temizler.
+    top_score = filtered_ranked[0]["score"]
+    pruned_ranked = [c for c in filtered_ranked if c["score"] >= (top_score * 0.9)]
+    
+    return pruned_ranked[:top_k]
 
 # 3. İstem ve Cevap Üretim (Generation) Fonksiyonu
 def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
@@ -85,8 +98,8 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
     
-    # 2. Adım: Yerel LLM modelini yükleme (CPU hızını optimize etmek için 1.5B'lık qwen2.5-1.5b modelini seçiyoruz)
-    chat_alias = "qwen2.5-1.5b"
+    # 2. Adım: Yerel LLM modelini yükleme (Yüksek doğruluk için phi-3.5-mini modelini seçiyor ve hızı max_tokens ile optimize ediyoruz)
+    chat_alias = "phi-3.5-mini"
     print(f"[2/3] Yerel LLM '{chat_alias}' çıkarım için hazırlanıyor...")
     llm_load_start = time.time()
     
@@ -106,7 +119,7 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     llm_load_time = time.time() - llm_load_start
         
     chat_client = chat_model.get_chat_client()
-    chat_client.settings.max_tokens = 256
+    chat_client.settings.max_tokens = 100
     chat_client.settings.temperature = 0.3
     chat_client.settings.top_p = 0.9
 
@@ -133,12 +146,16 @@ KULLANICI SORUSU:
 
     # 4. Adım: Çıkarım (Inference)
     print("[3/3] Yerel LLM ile cevap sentezleniyor...")
+    print(f"[Debug] Sent Prompt Messages:\n{json.dumps(messages, ensure_ascii=False, indent=2)}")
     llm_gen_start = time.time()
     try:
         response = chat_client.complete_chat(messages)
         answer = response.choices[0].message.content
         
+        print(f"[Debug] Raw LLM Answer: '{answer}'")
+        
         # Son İşlem (Post-processing) Güvenlik Duvarı:
+        # Eğer model bilgi bulamadığını belirten anahtar kelimeleri içeriyorsa, yanıtı standartlaştırıyoruz.
         answer_lower = answer.lower()
         negative_keywords = ["bilgi bulunmamaktadır", "bilgi bulunmuyor", "üzgünüm", "bilmiyorum", "bilgiye sahip değilim", "sağlanan belgelerde bu konu hakkında"]
         if any(kw in answer_lower for kw in negative_keywords) or len(answer.strip()) < 10:

@@ -35,7 +35,7 @@ def main():
     answer_query(mgr, test_question, unload_model=False)
 
     # Test bittiği için en sonunda modeli bellekten boşaltıyoruz
-    chat_alias = "qwen2.5-1.5b"
+    chat_alias = "phi-3.5-mini"
     chat_model = mgr.catalog.get_model(chat_alias)
     if chat_model.is_loaded:
         chat_model.unload()
