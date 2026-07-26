@@ -15,8 +15,8 @@ def cosine_similarity(vec_a, vec_b):
     return dot_product / (norm_a * norm_b)
 
 # 2. Geri Getirme (Retrieval) Fonksiyonu
-def get_top_chunks(mgr, query: str, top_k: int = 2):
-    """Sorguyu vektörleştirir ve SQLite'dan en yakın metinleri getirir."""
+def get_top_chunks(mgr, query: str, top_k: int = 2, threshold: float = 0.45):
+    """Sorguyu vektörleştirir ve SQLite'dan en yakın metinleri getirir (Eşik Değeri Korumalı)."""
     embed_alias = "qwen3-embedding-0.6b"
     
     # Embedding modelini yükleme
@@ -57,7 +57,10 @@ def get_top_chunks(mgr, query: str, top_k: int = 2):
         })
         
     ranked.sort(key=lambda x: x["score"], reverse=True)
-    return ranked[:top_k]
+    
+    # Benzerlik eşik değerinin altındaki parçaları eliyoruz
+    filtered_ranked = [c for c in ranked if c["score"] >= threshold]
+    return filtered_ranked[:top_k]
 
 # 3. İstem ve Cevap Üretim (Generation) Fonksiyonu
 def answer_query(mgr, user_question: str) -> str:
@@ -67,7 +70,7 @@ def answer_query(mgr, user_question: str) -> str:
     top_chunks = get_top_chunks(mgr, user_question, top_k=2)
     
     if not top_chunks:
-        return "Soruya yanıt vermek için ilgili belge bulunamadı."
+        return "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
 
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
