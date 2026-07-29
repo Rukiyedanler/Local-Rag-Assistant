@@ -22,16 +22,17 @@ def run_functional_tests():
 
     # 2. Test Seti Tanımlama (Kullanıcının Soruları + Doğrulama Amaçlı Pozitif Sorular)
     test_cases = [
-        # Kullanıcının Kapsam Dışı / Sohbet Soruları (Negatif Testler)
+        # Kullanıcının Kapsam Dışı / Sohbet Soruları (Negatif Testler - Hala Redd edilmeli)
         {"query": "Nasılsın ?", "expected_type": "negative"},
         {"query": "Günün nasıl geçiyor?", "expected_type": "negative"},
         {"query": "Yoruldun mu?", "expected_type": "negative"},
         {"query": "İzlediğin diziyi beğendin mi?", "expected_type": "negative"},
         {"query": "Bulut bilişimin ilerlemesi hakkında ne düşünüyorsun ?", "expected_type": "negative"},
         
-        # Doğrulama Amaçlı Kılavuz İçi Teknik Sorular (Pozitif Testler)
-        {"query": "Mavi ışık 102 hatası aldığımda ne yapmalıyım?", "expected_type": "positive"},
-        {"query": "Ekranın dokunmatik kalibrasyonunu nasıl yaparım?", "expected_type": "positive"}
+        # Yeni ArXiv Veri Setine Ait Akademik Sorular (Pozitif Testler)
+        {"query": "Who calculated the prompt diphoton production cross sections at Tevatron and LHC energies?", "expected_type": "positive"},
+        {"query": "What algorithm is used for sparsity-certifying graph decompositions?", "expected_type": "positive"},
+        {"query": "How is the evolution of the Earth-Moon system described using dark matter?", "expected_type": "positive"}
     ]
 
     total_tests = len(test_cases)
