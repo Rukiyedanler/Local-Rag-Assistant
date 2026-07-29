@@ -57,12 +57,10 @@ def get_top_chunks(mgr, query: str, top_k: int = 2, threshold: float = 0.45):
             "chunk_id": chunk_id
         })
         
+    # Metin parçalarını benzerlik skoruna göre azalan sırayla sıralıyoruz
     ranked.sort(key=lambda x: x["score"], reverse=True)
     
-    if ranked:
-        print(f"[Debug] En yüksek benzerlik skoru: {ranked[0]['score']:.4f} (Belge: {ranked[0]['source']})")
-    
-    # Benzerlik eşik değerinin altındaki parçaları eliyoruz
+    # Benzerlik eşik değerinin altındaki parçaları eliyoruz (Halüsinasyon koruması)
     filtered_ranked = [c for c in ranked if c["score"] >= threshold]
     
     if not filtered_ranked:
@@ -145,14 +143,12 @@ KULLANICI SORUSU:
     ]
 
     # 4. Adım: Çıkarım (Inference)
+    # Yerel LLM modelini kullanarak bağlam destekli yanıt üretiyoruz
     print("[3/3] Yerel LLM ile cevap sentezleniyor...")
-    print(f"[Debug] Sent Prompt Messages:\n{json.dumps(messages, ensure_ascii=False, indent=2)}")
     llm_gen_start = time.time()
     try:
         response = chat_client.complete_chat(messages)
         answer = response.choices[0].message.content
-        
-        print(f"[Debug] Raw LLM Answer: '{answer}'")
         
         # Son İşlem (Post-processing) Güvenlik Duvarı:
         # Eğer model bilgi bulamadığını belirten anahtar kelimeleri içeriyorsa, yanıtı standartlaştırıyoruz.
@@ -197,8 +193,8 @@ def main():
     FoundryLocalManager.initialize(config)
     mgr = FoundryLocalManager.instance
 
-    # Uçtan Uca RAG Testi
-    test_question = "Mavi ışık 102 hatası aldığımda ne yapmalıyım?"
+    # Uçtan Uca RAG Testi (Akademik ArXiv modunda test sorusu)
+    test_question = "What algorithm is used for sparsity-certifying graph decompositions?"
     print(f"Kullanıcı Sorusu: '{test_question}'\n")
     
     final_answer = answer_query(mgr, test_question)
