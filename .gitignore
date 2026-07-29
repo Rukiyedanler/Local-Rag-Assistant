@@ -1,20 +1,5 @@
-# Virtual Environment
-.venv/
-venv/
-ENV/
-
-# Python Cache
+archive/
 __pycache__/
 *.pyc
-*.pyo
-*.pyd
-
-# SQLite Database Files
+.venv/
 *.db
-*.sqlite
-*.sqlite3
-
-# IDEs
-.vscode/
-.idea/
-.cursor/

@@ -50,15 +50,21 @@ def main():
 
     embedding_client = model.get_embedding_client()
 
-    # 3. Metin Parçalarını Toplu Olarak Vektörleştirme (Batch Embedding)
-    print("[3/5] Tüm parçalar toplu olarak vektörleştiriliyor (Embedding)...")
-    chunk_texts = [chunk["text"] for chunk in all_chunks]
+    # 3. Metin Parçalarını Paketler Halinde Vektörleştirme (Batching)
+    print("[3/5] Tüm parçalar paketler halinde vektörleştiriliyor (Embedding)...")
+    batch_size = 10
+    total_chunks = len(all_chunks)
     
     try:
-        res = embedding_client.generate_embeddings(chunk_texts)
-        # Her parça için üretilen vektörleri alıyoruz
-        for idx, item in enumerate(res.data):
-            all_chunks[idx]["embedding"] = item.embedding
+        for i in range(0, total_chunks, batch_size):
+            batch = all_chunks[i : i + batch_size]
+            batch_texts = [chunk["text"] for chunk in batch]
+            print(f"-> Paket işleniyor: {i + 1} - {min(i + batch_size, total_chunks)} / {total_chunks}")
+            
+            res = embedding_client.generate_embeddings(batch_texts)
+            for idx, item in enumerate(res.data):
+                batch[idx]["embedding"] = item.embedding
+                
         print("-> Vektörleştirme işlemi başarıyla tamamlandı.")
     except Exception as e:
         print(f"Vektörleştirme sırasında hata oluştu: {e}")
