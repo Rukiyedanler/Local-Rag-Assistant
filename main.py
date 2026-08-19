@@ -91,7 +91,7 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
         print(f"-> Arama & Geri Getirme: {retrieval_time * 1000:.1f} ms")
         print(f"-> Toplam Süre: {total_time:.3f} saniye")
         print("----------------------------------------------")
-        return "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+        return "Sorry, there is no information about this topic in the provided documents."
 
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
@@ -122,14 +122,14 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     chat_client.settings.top_p = 0.9
 
     # 3. Adım: Katı Sistem İstem Mühendisliği (Prompt Engineering)
-    system_prompt = """Sen akademik yayınlar ve bilimsel makaleler konusunda uzmanlaşmış bir ArXiv Soru-Cevap asistanısın. Görevin, kullanıcının sorularını YALNIZCA sana sağlanan BAĞLAM (Context) metinlerine dayanarak Türkçe olarak yanıtlamaktır.
+    system_prompt = """You are an ArXiv Q&A assistant specializing in scientific publications and academic papers. Your task is to answer user questions in English, based ONLY on the provided CONTEXT text.
 
-### TALİMATLAR:
-1. Bağlamda verilen İngilizce metinleri Türkçe'ye çevirerek, soruyu yanıtlayan anlamlı bir Türkçe açıklama cümlesi kurun. Sadece İngilizce alıntı veya sadece kaynakça paylaşmayın.
-2. Giriş olarak soruyu tekrarlamayın, doğrudan cevaba başlayın.
-3. Sadece size sunulan <context> etiketleri içerisindeki makale bilgilerine (Başlık, Özet vb.) dayanarak cevap verin. Kendi dış bilgilerinizi kesinlikle kullanmayın.
-4. Aranan bilgi bağlam içinde doğrudan geçmiyorsa, başka hiçbir açıklama yapmadan sadece şu cümleyi yazın: "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
-5. Bilgi bağlamda mevcutsa, net ve kısa bir cevap yazın ve cevabın sonuna kaynağı "[Kaynak: dosya_adı.txt - Parça X]" formatında ekleyin.
+### INSTRUCTIONS:
+1. Answer the question using a meaningful English explanation sentence based on the provided <context> tags. Do not simply copy-paste raw parts of the context or output only the citation.
+2. Do not repeat the question as an introduction, start directly with the answer.
+3. Answer based only on the article information (Title, Abstract, etc.) inside the <context> tags. Do not use any outside knowledge or assumptions.
+4. If the requested information is not present in the context, do not explain or write anything else, just reply with: "Sorry, there is no information about this topic in the provided documents."
+5. If the information is in the context, provide a clear and concise answer and append the source at the end of your answer in this exact format: "[Source: file_name.txt - Chunk X]"
 """
 
     user_content = f"""<context>
@@ -155,9 +155,9 @@ KULLANICI SORUSU:
         # Son İşlem (Post-processing) Güvenlik Duvarı:
         # Eğer model bilgi bulamadığını belirten anahtar kelimeleri içeriyorsa, yanıtı standartlaştırıyoruz.
         answer_lower = answer.lower()
-        negative_keywords = ["bilgi bulunmamaktadır", "bilgi bulunmuyor", "üzgünüm", "bilmiyorum", "bilgiye sahip değilim", "sağlanan belgelerde bu konu hakkında"]
+        negative_keywords = ["no information", "sorry", "do not know", "don't know", "not mentioned", "not found", "üzgünüm", "bilgi bulunmamaktadır"]
         if any(kw in answer_lower for kw in negative_keywords) or len(answer.strip()) < 10:
-            answer = "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+            answer = "Sorry, there is no information about this topic in the provided documents."
             
     except Exception as e:
         answer = f"Çıkarım hatası: {e}"

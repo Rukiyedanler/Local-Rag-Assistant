@@ -191,7 +191,7 @@ for msg in st.session_state.messages:
             st.markdown(f'<div class="citation-badge">📌 {msg["source"]}</div>', unsafe_allow_html=True)
 
 # Kullanıcıdan Soru Alma ve RAG Süreci
-if user_question := st.chat_input("Akademik makaleler hakkında bir soru sorun (Örn: What algorithm is used for sparsity-certifying graph decompositions?)..."):
+if user_question := st.chat_input("Ask a question about the indexed academic papers..."):
     # Kullanıcı mesajını çizdir ve kaydet
     with st.chat_message("user"):
         st.write(user_question)
@@ -199,19 +199,19 @@ if user_question := st.chat_input("Akademik makaleler hakkında bir soru sorun (
     
     # Asistan Yanıtı
     with st.chat_message("assistant"):
-        with st.spinner("Yerel RAG veri tabanı aranıyor ve cevap sentezleniyor..."):
+        with st.spinner("Searching local database and synthesizing answer in English..."):
             # 1. Adım: Benzerlik araması ile metaveri dosyasını bul
             top_chunks = get_top_chunks(mgr, user_question, top_k=1)
-            source_file = "Genel Veri Tabanı"
+            source_file = "General Database"
             if top_chunks:
-                source_file = f"{top_chunks[0]['source']} (Parça {top_chunks[0]['chunk_id']})"
+                source_file = f"{top_chunks[0]['source']} (Chunk {top_chunks[0]['chunk_id']})"
                 
             # 2. Adım: RAG Çıkarımı (Modeli sıcak bellekte tutuyoruz)
             answer = answer_query(mgr, user_question, unload_model=False)
             
             # Ekran Çıktıları
             st.write(answer)
-            st.markdown(f'<div class="citation-badge">📌 Kaynak: {source_file}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="citation-badge">📌 Source: {source_file}</div>', unsafe_allow_html=True)
             
             # Sohbet geçmişine kaydet
             st.session_state.messages.append({

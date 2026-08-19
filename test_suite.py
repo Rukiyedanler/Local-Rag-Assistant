@@ -52,15 +52,15 @@ def run_functional_tests():
         
         # Doğrulama Mantığı
         is_passed = False
-        fallback_msg = "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+        fallback_msg = "Sorry, there is no information about this topic in the provided documents."
         
         if expected_type == "negative":
             # Negatif testlerde tam olarak fallback mesajı dönmeli
             if response.strip() == fallback_msg:
                 is_passed = True
         elif expected_type == "positive":
-            # Pozitif testlerde uydurma olmayan gerçek bilgi ve Kaynak atfı dönmeli
-            if fallback_msg not in response and "Kaynak:" in response:
+            # Pozitif testlerde uydurma olmayan gerçek bilgi ve Kaynak/Source atfı dönmeli
+            if fallback_msg not in response and ("Source:" in response or "Kaynak:" in response):
                 is_passed = True
 
         if is_passed:
