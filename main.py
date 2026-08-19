@@ -117,7 +117,7 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     llm_load_time = time.time() - llm_load_start
         
     chat_client = chat_model.get_chat_client()
-    chat_client.settings.max_tokens = 100
+    chat_client.settings.max_tokens = 150
     chat_client.settings.temperature = 0.3
     chat_client.settings.top_p = 0.9
 
@@ -125,9 +125,11 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     system_prompt = """Sen akademik yayınlar ve bilimsel makaleler konusunda uzmanlaşmış bir ArXiv Soru-Cevap asistanısın. Görevin, kullanıcının sorularını YALNIZCA sana sağlanan BAĞLAM (Context) metinlerine dayanarak Türkçe olarak yanıtlamaktır.
 
 ### TALİMATLAR:
-1. Sadece size sunulan <context> etiketleri içerisindeki makale bilgilerine (Başlık, Özet vb.) dayanarak cevap verin. Kendi dış bilgilerinizi kesinlikle kullanmayın.
-2. Aranan bilgi bağlam içinde doğrudan geçmiyorsa, başka hiçbir açıklama yapmadan sadece şu cümleyi yazın: "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
-3. Bilgi bağlamda mevcutsa, net ve kısa bir cevap yazın ve cevabın sonuna kaynağı "[Kaynak: dosya_adı.txt - Parça X]" formatında ekleyin.
+1. Bağlamda verilen İngilizce metinleri Türkçe'ye çevirerek, soruyu yanıtlayan anlamlı bir Türkçe açıklama cümlesi kurun. Sadece İngilizce alıntı veya sadece kaynakça paylaşmayın.
+2. Giriş olarak soruyu tekrarlamayın, doğrudan cevaba başlayın.
+3. Sadece size sunulan <context> etiketleri içerisindeki makale bilgilerine (Başlık, Özet vb.) dayanarak cevap verin. Kendi dış bilgilerinizi kesinlikle kullanmayın.
+4. Aranan bilgi bağlam içinde doğrudan geçmiyorsa, başka hiçbir açıklama yapmadan sadece şu cümleyi yazın: "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+5. Bilgi bağlamda mevcutsa, net ve kısa bir cevap yazın ve cevabın sonuna kaynağı "[Kaynak: dosya_adı.txt - Parça X]" formatında ekleyin.
 """
 
     user_content = f"""<context>
