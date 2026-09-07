@@ -82,7 +82,7 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     # 1. Adım: Benzer doküman parçalarını (bağlam) bul
     print("[1/3] Veri tabanında ilgili bağlam aranıyor...")
     retrieval_start = time.time()
-    top_chunks = get_top_chunks(mgr, user_question, top_k=2)
+    top_chunks = get_top_chunks(mgr, user_question, top_k=1)
     retrieval_time = time.time() - retrieval_start
     
     if not top_chunks:
@@ -91,7 +91,7 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
         print(f"-> Arama & Geri Getirme: {retrieval_time * 1000:.1f} ms")
         print(f"-> Toplam Süre: {total_time:.3f} saniye")
         print("----------------------------------------------")
-        return "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+        return "Sorry, there is no information about this topic in the provided documents."
 
     # Bağlamı ve kaynakları oluşturma
     context_text = "\n\n".join([f"[{c['source']} - Parça {c['chunk_id']}]: {c['content']}" for c in top_chunks])
@@ -117,17 +117,20 @@ def answer_query(mgr, user_question: str, unload_model: bool = True) -> str:
     llm_load_time = time.time() - llm_load_start
         
     chat_client = chat_model.get_chat_client()
-    chat_client.settings.max_tokens = 100
-    chat_client.settings.temperature = 0.3
+    chat_client.settings.max_tokens = 60
+    chat_client.settings.temperature = 0.1
     chat_client.settings.top_p = 0.9
 
     # 3. Adım: Katı Sistem İstem Mühendisliği (Prompt Engineering)
-    system_prompt = """Sen akademik yayınlar ve bilimsel makaleler konusunda uzmanlaşmış bir ArXiv Soru-Cevap asistanısın. Görevin, kullanıcının sorularını YALNIZCA sana sağlanan BAĞLAM (Context) metinlerine dayanarak Türkçe olarak yanıtlamaktır.
+    system_prompt = """You are an ArXiv Q&A assistant specializing in scientific publications and academic papers. Your task is to answer user questions in English, based ONLY on the provided CONTEXT text.
 
-### TALİMATLAR:
-1. Sadece size sunulan <context> etiketleri içerisindeki makale bilgilerine (Başlık, Özet vb.) dayanarak cevap verin. Kendi dış bilgilerinizi kesinlikle kullanmayın.
-2. Aranan bilgi bağlam içinde doğrudan geçmiyorsa, başka hiçbir açıklama yapmadan sadece şu cümleyi yazın: "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
-3. Bilgi bağlamda mevcutsa, net ve kısa bir cevap yazın ve cevabın sonuna kaynağı "[Kaynak: dosya_adı.txt - Parça X]" formatında ekleyin.
+### INSTRUCTIONS:
+1. Write a single-sentence answer (maximum 25 words). Keep it extremely brief and direct.
+2. Answer the question using a meaningful English explanation sentence based on the provided <context> tags. Do not simply copy-paste raw parts of the context or output only the citation.
+3. Do not repeat the question as an introduction, start directly with the answer.
+4. Answer based only on the article information (Title, Abstract, etc.) inside the <context> tags. Do not use any outside knowledge or assumptions.
+5. If the requested information is not present in the context, do not explain or write anything else, just reply with: "Sorry, there is no information about this topic in the provided documents."
+6. If the information is in the context, provide a clear and concise answer and append the source at the end of your answer in this exact format: "[Source: file_name.txt - Chunk X]"
 """
 
     user_content = f"""<context>
@@ -153,9 +156,9 @@ KULLANICI SORUSU:
         # Son İşlem (Post-processing) Güvenlik Duvarı:
         # Eğer model bilgi bulamadığını belirten anahtar kelimeleri içeriyorsa, yanıtı standartlaştırıyoruz.
         answer_lower = answer.lower()
-        negative_keywords = ["bilgi bulunmamaktadır", "bilgi bulunmuyor", "üzgünüm", "bilmiyorum", "bilgiye sahip değilim", "sağlanan belgelerde bu konu hakkında"]
+        negative_keywords = ["no information", "sorry", "do not know", "don't know", "not mentioned", "not found", "üzgünüm", "bilgi bulunmamaktadır"]
         if any(kw in answer_lower for kw in negative_keywords) or len(answer.strip()) < 10:
-            answer = "Üzgünüm, sağlanan belgelerde bu konu hakkında bilgi bulunmamaktadır."
+            answer = "Sorry, there is no information about this topic in the provided documents."
             
     except Exception as e:
         answer = f"Çıkarım hatası: {e}"
